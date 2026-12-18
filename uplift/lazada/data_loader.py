@@ -14,7 +14,7 @@ data_loader.py — Lazada Voucher 数据统一导入与分析模块
    - pandas 管道 -> .X 直接是 DataFrame
    - 深度模型 (TARNet/DragonNet/CHAUN...) -> to_torch(device) 自动 GPU/CPU
 3. device 自适应: get_device() 有 CUDA 用 GPU，否则 CPU（供后续深度模型用）
-4. 基础分析: 缺失值、分组转化率、train/test 分布漂移(SMD) —— 供偏差诊断复用
+4. 基础分析: 缺失值、分组转化率、train/test 分布漂移(SMD)、treatment/control 混杂诊断
 
 注意
 ----
@@ -159,7 +159,7 @@ def load_lazada(
 
     参数
         split        : 'train' / 'test'
-        data_dir     : CSV 所在目录，默认 lazada/dataset/
+        data_dir     : CSV 所在目录，默认 dataset/
         usecols      : 只读取指定列（调试时可读子集加速）
         nrows        : 只读取前 nrows 行（快速冒烟测试）
         dtype_features: 特征读取精度，默认 float32 省内存
@@ -260,6 +260,152 @@ def standardize_mean_diff(
     return out.sort_values("abs_smd", ascending=False).reset_index(drop=True)
 
 
+def treatment_control_smd(
+        data: LazyData,
+        *,
+        max_features: int | None = None,
+        ddof: int = 0,
+        threshold: float = 0.1,
+) -> pd.DataFrame:
+    """
+    计算同一数据集中 treatment 与 control 两组的特征 SMD。
+
+    公式：
+        SMD = (mean_treatment - mean_control)
+              / sqrt((var_treatment + var_control) / 2)
+
+    用途：
+        - train 中若大量特征 |SMD| > threshold，说明发券人群和未发券人群
+          在可观测特征上存在明显选择偏差，不能直接把朴素响应率差当作 ATE。
+        - test 若为 RCT，T/C 随机化良好时，|SMD| 应整体接近 0。
+
+    注意：
+        - 仅计算数值型特征；类别特征需要先编码或单独做卡方/分布检验。
+        - 每个特征独立删除 NaN；缺失率较高时建议同时查看 missing_report。
+        - SMD 只能证明可观测特征不平衡，不能排除未观测混杂。
+
+    返回列：
+        feature, n_control, n_treatment,
+        mean_control, mean_treatment,
+        var_control, var_treatment,
+        smd, abs_smd, is_imbalanced
+    """
+    numeric_cols = data.X.select_dtypes(include=[np.number]).columns.tolist()
+    common = [
+        c for c in data.feature_names
+        if c in set(numeric_cols)
+    ]
+
+    if max_features is not None:
+        common = common[:max_features]
+
+    control_mask = data.t == 0
+    treatment_mask = data.t == 1
+
+    rows = []
+    for c in common:
+        x_control = data.X.loc[control_mask, c].to_numpy(dtype=np.float64)
+        x_treatment = data.X.loc[treatment_mask, c].to_numpy(dtype=np.float64)
+
+        x_control = x_control[~np.isnan(x_control)]
+        x_treatment = x_treatment[~np.isnan(x_treatment)]
+
+        if x_control.size == 0 or x_treatment.size == 0:
+            continue
+
+        mean_c = float(x_control.mean())
+        mean_t = float(x_treatment.mean())
+        var_c = float(x_control.var(ddof=ddof))
+        var_t = float(x_treatment.var(ddof=ddof))
+
+        pooled_std = np.sqrt((var_c + var_t) / 2.0)
+
+        if pooled_std > 0:
+            smd = (mean_t - mean_c) / pooled_std
+        elif mean_t == mean_c:
+            # 两组都是同一个常数，差异为 0
+            smd = 0.0
+        else:
+            # 两组均无方差但均值不同，SMD 无法标准化
+            smd = np.nan
+
+        rows.append({
+            "feature": c,
+            "n_control": x_control.size,
+            "n_treatment": x_treatment.size,
+            "mean_control": mean_c,
+            "mean_treatment": mean_t,
+            "var_control": var_c,
+            "var_treatment": var_t,
+            "smd": smd,
+            "abs_smd": abs(smd) if np.isfinite(smd) else np.nan,
+            "is_imbalanced": bool(np.isfinite(smd) and abs(smd) > threshold),
+        })
+
+    out = pd.DataFrame(rows)
+    if out.empty:
+        return out
+
+    return (
+        out.sort_values(
+            "abs_smd",
+            ascending=False,
+            na_position="last",
+        )
+        .reset_index(drop=True)
+    )
+
+
+def summarize_treatment_control_balance(
+        data: LazyData,
+        *,
+        threshold: float = 0.1,
+) -> dict:
+    """
+    汇总 T/C 混杂诊断结果。
+
+    返回：
+        n_features             : 参与 SMD 计算的数值特征数
+        n_imbalanced           : |SMD| > threshold 的特征数
+        imbalanced_ratio       : 不平衡特征占比
+        max_abs_smd            : 最大 |SMD|
+        median_abs_smd         : 中位 |SMD|
+        mean_abs_smd           : 平均 |SMD|
+        top_imbalanced_features: 最不平衡的前 10 个特征
+    """
+    smd_df = treatment_control_smd(data, threshold=threshold)
+
+    if smd_df.empty:
+        return {
+            "split": data.split,
+            "n_features": 0,
+            "n_imbalanced": 0,
+            "imbalanced_ratio": np.nan,
+            "max_abs_smd": np.nan,
+            "median_abs_smd": np.nan,
+            "mean_abs_smd": np.nan,
+            "top_imbalanced_features": [],
+        }
+
+    valid_abs = smd_df["abs_smd"].dropna()
+    top_features = (
+        smd_df.head(10)["feature"].tolist()
+    )
+
+    return {
+        "split": data.split,
+        "n_features": int(len(smd_df)),
+        "n_imbalanced": int(smd_df["is_imbalanced"].sum()),
+        "imbalanced_ratio": float(
+            smd_df["is_imbalanced"].mean()
+        ),
+        "max_abs_smd": float(valid_abs.max()) if not valid_abs.empty else np.nan,
+        "median_abs_smd": float(valid_abs.median()) if not valid_abs.empty else np.nan,
+        "mean_abs_smd": float(valid_abs.mean()) if not valid_abs.empty else np.nan,
+        "top_imbalanced_features": top_features,
+    }
+
+
 def imbalance_summary(data: LazyData) -> dict:
     """返回处理组占比与响应率等汇总数字（快速 sanity check）。"""
     return dict(
@@ -298,3 +444,15 @@ if __name__ == "__main__":
 
     print("\n=== train/test distribution drift (top 10 by |SMD|) ===")
     print(standardize_mean_diff(tr, te).head(10).round(4).to_string(index=False))
+
+    print("\n=== treatment/control confounding in TRAIN (top 15 by |SMD|) ===")
+    train_tc_smd = treatment_control_smd(tr)
+    print(train_tc_smd.head(15).round(4).to_string(index=False))
+    print("\nTRAIN T/C balance summary:")
+    print(summarize_treatment_control_balance(tr))
+
+    print("\n=== treatment/control confounding in TEST (top 15 by |SMD|) ===")
+    test_tc_smd = treatment_control_smd(te)
+    print(test_tc_smd.head(15).round(4).to_string(index=False))
+    print("\nTEST T/C balance summary:")
+    print(summarize_treatment_control_balance(te))
