@@ -34,9 +34,8 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
-# PROJECT_ROOT = 本文件所在目录(lazada/) 的上一级 = uplift/
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_DATA_DIR = os.path.join(PROJECT_ROOT, "lazada", "dataset")
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_DATA_DIR = os.path.join(PROJECT_ROOT, "dataset")
 
 FILES = {
     "train": "full_trainset.csv",
@@ -117,7 +116,7 @@ class LazyData:
         X = self.X if fill_na is None else self.X.fillna(fill_na)
         return X.to_numpy(dtype=dtype), self.y, self.t
 
-    def to_DataFrame(self, fill_na: float | None = None) -> pd.DataFrame:
+    def to_dataframe(self, fill_na: float | None = None) -> pd.DataFrame:
         """输出带标签的完整 DataFrame（pandas 管道 / 探索分析用）。"""
         df = self.X.copy()
         if fill_na is not None:
@@ -148,12 +147,12 @@ class LazyData:
 # ==============================================================================
 
 def load_lazada(
-    split: Literal["train", "test"] = "train",
-    *,
-    data_dir: str | None = None,
-    usecols: list[str] | None = None,
-    nrows: int | None = None,
-    dtype_features: str = "float32",
+        split: Literal["train", "test"] = "train",
+        *,
+        data_dir: str | None = None,
+        usecols: list[str] | None = None,
+        nrows: int | None = None,
+        dtype_features: str = "float32",
 ) -> LazyData:
     """
     加载 train 或 test，返回统一 LazyData 容器。
@@ -236,7 +235,7 @@ def missing_report(data: LazyData, top: int = 15) -> pd.DataFrame:
 
 
 def standardize_mean_diff(
-    train: LazyData, test: LazyData, *, max_features: int | None = None
+        train: LazyData, test: LazyData, *, max_features: int | None = None
 ) -> pd.DataFrame:
     """
     标准化均值差 SMD = (mean_test - mean_train) / sqrt((var_train + var_test)/2)
