@@ -28,6 +28,12 @@ imputed treatment effect，但基学习器与效应网络联合优化，不受�
     1. h1 ± τ' 不受 [0,1] 截断约束，数值稳定；
     2. 当 μ 接近 0 或 1 时，logit 空间能放大微弱的 uplift 信号，更易学习。
 
+交叉项权重 cross_weight（本项目扩展，非论文原始项）
+--------------------------------------------------------------------------------
+    total = factual_treat + factual_ctrl + cross_weight * (cross_ctrl + cross_treat)
+    cross_weight=1.0（默认）为论文原始四项等权；调到 0 则退化为纯 TARNet
+    （只保留事实响应、丢弃 PTE 交叉监督）。train 与 val 用同一权重口径。
+
 推理时 ITE（与 TARNet / benchmark 其它模型同口径，概率尺度）
 --------------------------------------------------------------------------------
     tau_hat(x) = σ(h1(z)) - σ(h0(z))
@@ -107,6 +113,8 @@ class XNetwork:
         val_fraction      : 分层抽出的验证比例，默认 0.1（绝不碰 test）
         grad_clip         : 梯度裁剪阈值，默认 5.0
         zero_init_pte     : PTE head 最后一层 zero-init，默认 True
+        cross_weight      : 交叉响应项(cross_ctrl+cross_treat)的权重，默认 1.0
+                            （论文等权口径）；0=退化为纯 TARNet；train/val 同口径
         pte_clip          : 推理 predict_pte 时 τ' 的裁剪绝对值，默认 5.0（仅诊断）
         use_gpu / device  : 设备
         seed              : 随机种子
@@ -129,6 +137,7 @@ class XNetwork:
         val_fraction: float = 0.1,
         grad_clip: float = 5.0,
         zero_init_pte: bool = True,
+        cross_weight: float = 1.0,
         pte_clip: float = 5.0,
         use_gpu: bool = True,
         device=None,
@@ -150,6 +159,7 @@ class XNetwork:
         self.val_fraction = float(val_fraction)
         self.grad_clip = float(grad_clip)
         self.zero_init_pte = bool(zero_init_pte)
+        self.cross_weight = float(cross_weight)
         self.pte_clip = float(pte_clip)
         self.seed = int(seed)
         self.verbose = bool(verbose)
@@ -206,14 +216,16 @@ class XNetwork:
     # 四项损失（训练集 batch 与验证集共用同一口径）
     # -------------------------------------------------------------------------
     @staticmethod
-    def _four_losses(h1, h0, tau_p, y, t):
+    def _four_losses(h1, h0, tau_p, y, t, cross_weight=1.0):
         """
         返回 (total, factual_treat, factual_ctrl, cross_ctrl, cross_treat)
             factual_treat : T=1 上 BCE(σ(h1), y)
             cross_ctrl    : T=1 上 BCE(σ(h1 - τ'), y)   干预组若未干预 -> μ0'
             factual_ctrl  : T=0 上 BCE(σ(h0), y)
             cross_treat   : T=0 上 BCE(σ(h0 + τ'), y)   对照组若被干预 -> μ1'
-        每项在对应组内取均值，四项相加为 total（论文口径）。
+        每项在对应组内取均值。total = 事实两项 + cross_weight * 交叉两项：
+        cross_weight=1.0 为论文等权；0 退化为纯 TARNet。
+        返回的四项均为未加权的原始值（便于诊断对比），仅 total 受权重影响。
         组内为空时该项记 0（batch 极端情况），不影响梯度。
         """
         m1 = t == 1
@@ -228,7 +240,8 @@ class XNetwork:
                         if bool(m0.any()) else zero)
         cross_treat = (F.binary_cross_entropy_with_logits(h0[m0] + tau_p[m0], y[m0])
                        if bool(m0.any()) else zero)
-        total = factual_treat + factual_ctrl + cross_ctrl + cross_treat
+        total = (factual_treat + factual_ctrl
+                 + cross_weight * (cross_ctrl + cross_treat))
         return total, factual_treat, factual_ctrl, cross_ctrl, cross_treat
 
     # -------------------------------------------------------------------------
@@ -280,7 +293,7 @@ class XNetwork:
                 xb, yb, tb = x_tr[idx], y_tr[idx], t_tr[idx]
                 z = self.shared(xb)
                 h1, h0, tp = self.head1(z), self.head0(z), self.pte(z)
-                losses = self._four_losses(h1, h0, tp, yb, tb)
+                losses = self._four_losses(h1, h0, tp, yb, tb, self.cross_weight)
                 loss = losses[0]
 
                 opt.zero_grad(set_to_none=True)
@@ -299,7 +312,7 @@ class XNetwork:
                     zv = self.shared(x_all[val_idx])
                     losses_v = self._four_losses(
                         self.head1(zv), self.head0(zv), self.pte(zv),
-                        y_all[val_idx], t_all[val_idx])
+                        y_all[val_idx], t_all[val_idx], self.cross_weight)
                     val_loss = float(losses_v[0].detach())
             else:
                 val_loss = float(train_mean[0])
@@ -394,8 +407,14 @@ XNET_MODELS = {"X-Network": dict()}
 
 
 def build_xnetwork(name: str, n_features: int, *, use_gpu: bool = True,
-                   seed: int = 42, verbose: bool = True, **net_kwargs) -> XNetwork:
-    """按名字构造 X-Network。name 目前仅 'X-Network'。"""
+                   seed: int = 42, verbose: bool = True,
+                   cross_weight: float | None = None, **net_kwargs) -> XNetwork:
+    """
+    按名字构造 X-Network。name 目前仅 'X-Network'。
+    cross_weight 显式传入时覆盖 net_kwargs（供命令行/消融）。
+    """
+    if cross_weight is not None:
+        net_kwargs["cross_weight"] = float(cross_weight)
     if name not in XNET_MODELS:
         raise ValueError(f"未知模型: {name}，可选 {list(XNET_MODELS)}")
     return XNetwork(n_features=n_features, use_gpu=use_gpu, seed=seed,
