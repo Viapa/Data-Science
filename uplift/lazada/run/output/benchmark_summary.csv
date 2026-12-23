@@ -1,0 +1,27 @@
+﻿rank,model,directory,AUUC,Qini,Qini_CI_lo,Qini_CI_hi,Qini_boot_std,uplift_at_30pct,inc_conv_at_30pct,key_config
+1,CHAUN (RA-IPS),chaun_raips,0.00694,0.0308,0.01384,0.0492,0.00941,0.00906,493.5,"d=128,n=2,bs=1024,lr=5e-4,10ep,val_frac=0.2,RA-IPS Gamma=1.2 sign=paper,seed42,attn_scale/loss_cap off"
+2,CHAUN_e0 (IPS),chaun,0.00632,0.02806,0.01235,0.0455,0.00916,0.00833,454.1,同 5-seed IPS 的 seed42 单实验(best ep6)
+3,DR-Learner (XGB-DR),dml2,0.00602,0.02681,0.01136,0.04401,0.00973,0.00845,460.27,dml2/XGBoost DR pseudo-outcome
+4,DESCN (tuned),descn,0.00598,0.02645,0.00923,0.0424,0.00866,0.01022,556.87,"MMD imb_dist_w=0.5,100ep,lr=1e-3"
+5,DeepDR (Huber),deep_dr,0.00587,0.02624,0.01189,0.04401,0.00902,0.00825,449.71,"huber delta=0.6,5-fold nuisance"
+6,CHAUN (5-seed IPS),chaun,0.00581,0.02588,0.00963,0.04149,0.00943,0.00855,466.23,"d=128,n=2,bs=1024,lr=1e-3,alpha=beta=1,IPS,5 seeds,monitor=qini(best ep 2/3/6/18/25)"
+7,M3TN,m3tn,0.00576,0.02572,0.01091,0.04248,0.00905,0.00777,423.56,"N=4,gate_hidden=16,expert=64->64,Huber d=2,10ep,stop_grad_mu0=True"
+8,EUEN,euen,0.00545,0.02427,0.00926,0.03846,0.00905,0.00927,505.19,"l2=0.001,is_self=True,100ep"
+9,EEUEN (E=T proxy),eeuen,0.00525,0.02354,0.00793,0.03959,0.0091,0.00848,461.98,"exposure=T proxy,50ep,l2=0.001,e_prob~1"
+10,X-Network,xnet,0.00519,0.02303,0.00556,0.04203,0.00906,0.00771,420.44,"cross_weight=1,56ep"
+11,FlexTENet (IPW),flexte,0.00446,0.01988,-0.00239,0.03594,0.00993,0.00786,428.34,"jax loss+IPW clip_e=0.10,best ep54/65"
+12,CT-IPW-clip,ct,0.00434,0.0194,0.002,0.03724,0.00973,0.0076,414.19,Causal Tree + clipped IPW
+13,EconmlCF,causal_forest,0.00422,0.01863,0.00252,0.03649,0.00933,0.00686,373.95,EconML CausalForest
+14,CT-IPW,ct,0.00405,0.01813,-0.00027,0.03569,0.00966,0.00787,429.01,Causal Tree + IPW
+15,CFR-CORAL,cfrnet,0.00397,0.01779,0.0013,0.03969,0.0101,0.00774,421.67,"CFRNet + CORAL,64ep"
+16,DragonNet-T,dragonnet,0.00386,0.0172,-0.00309,0.03426,0.00898,0.00661,360.05,DragonNet + TMLE
+17,X-Learner,meta_baseline,0.00379,0.01691,-0.00099,0.03375,0.00919,0.00775,422.13,XGB meta-learner
+18,S-Learner,meta_baseline,0.00369,0.01626,-0.00057,0.03723,0.0099,0.00837,456.3,XGB meta-learner
+19,DragonNet,dragonnet,0.00361,0.0161,-0.00111,0.0335,0.00942,0.00722,393.29,DragonNet standard
+20,CFR-WASS,cfrnet,0.00302,0.01352,-0.00198,0.03164,0.00931,0.00716,390.13,CFRNet + Wasserstein
+21,EFIN,efin,0.00304,0.01363,-0.00263,0.02598,0.00811,0.00621,338.61,"rank=32,attn_hidden=64,l2=1e-3,bs=5000,100ep(best ep5),infer_t=1"
+22,CFR-MMD,cfrnet,0.00248,0.01107,-0.00593,0.02935,0.00896,0.00637,346.92,"CFRNet + MMD,76ep"
+23,TARNet,tarnet,0.00059,0.00262,-0.01064,0.02388,0.00908,0.00581,316.77,TARNet
+24,T-Learner,meta_baseline,0.00051,0.00204,-0.01534,0.02454,0.01,0.00589,321.26,XGB meta-learner
+25,Random,chaun,-0.00021,-0.00084,-0.01455,0.01259,0.00691,0.00301,163.89,unified random baseline
+26,CT-Standard,ct,-0.00522,-0.02333,-0.03677,-0.00809,0.00804,0.00186,101.22,Causal Tree standard
