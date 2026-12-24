@@ -25,6 +25,16 @@ Lazada 的 RCT test 没有个体级反事实真值，所以本模块**全部是�
 
 Uplift curve 纵轴:  ( Y_T(j)/N_T(j)  -  Y_C(j)/N_C(j) ) * j      [响应率差 × 人数]
 Qini curve   纵轴:  Y_T(j)  -  Y_C(j) * N_T(j)/N_C(j)             [实际增量响应数]
+PUC curve    纵轴:  C(j) = Σ_{i<=j} [ 2·I(y_i == t_i) - 1 ]      [PTONet, ICML 2025]
+
+    PUC（Principled Uplift Curve）把 RCT 四格按代理标签 g(t,y)=I(y=t) 赋权：
+        (t=1,y=1) TP 与 (t=0,y=0) CN -> g=1，得分 +1（persuadable / lost cause）
+        (t=1,y=0) TN 与 (t=0,y=1) CP -> g=0，得分 -1（sleeping dog / sure thing）
+    在 RCT 下 E[g|x] = (1+τ(x))/2，故按 g 排序与按真实 τ 排序单调等价；
+    在 observational 数据上 E_obs[g|x] = e·μ1 + (1-e)(1-μ0) 会随倾向得分 e 变化，
+    因此 PUC 在无去偏训练数据上会偏向 −propensity（见 PTONet 实验记录）。
+    得分 = (AUC_actual - AUC_random) / (AUC_perfect - AUC_random)，
+    其中 perfect 把 g=1 全排前、random 为 (0,0) 到 perfect 终点的直线。
 
 归一化指标 (perfect=1, random=0):
     score = [ Area(actual) - Area(random) ] / [ Area(perfect) - Area(random) ]
@@ -230,6 +240,55 @@ def qini_coef(
     return _normalized_auc(x_a, y_a, x_p, y_p)
 
 
+def puc_curve(
+        y_true: Sequence, uplift: Sequence, treatment: Sequence,
+        *, as_fraction: bool = True
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    PUC 曲线（Principled Uplift Curve, Zhu et al. ICML 2025 / PTONet）。
+
+    逐样本累计四格代理得分：
+        C(j) = Σ_{i<=j} [ I(y_i=1,t_i=1) + I(y_i=0,t_i=0)
+                        - I(y_i=1,t_i=0) - I(y_i=0,t_i=1) ]
+             = Σ_{i<=j} ( 2·I(y_i == t_i) - 1 )
+    等价于 PTONet 官方 utils.principled_uplift_auc_score 中使用的 y_actual。
+    """
+    y, u, t = _validate_inputs(y_true, uplift, treatment)
+    y, u, t = _sort_by_uplift(y, u, t)
+    gain = np.cumsum(2.0 * (y == t).astype(np.float64) - 1.0)
+    n_all = np.arange(1, y.size + 1, dtype=np.float64)
+    x = _to_fraction(n_all) if as_fraction else n_all
+    return np.r_[0.0, x], np.r_[0.0, gain]
+
+
+def perfect_puc_curve(
+        y_true: Sequence, treatment: Sequence, *, as_fraction: bool = True
+) -> tuple[np.ndarray, np.ndarray]:
+    """理想 PUC 曲线：把 g=I(y==t)=1 的样本全部排在前面（同分组内任意顺序等价）。"""
+    y, t = np.asarray(y_true), np.asarray(treatment)
+    g = (y == t).astype(np.int8)
+    return puc_curve(y, g, t, as_fraction=as_fraction)
+
+
+def puc_auc_score(
+        y_true: Sequence, uplift: Sequence, treatment: Sequence
+) -> float:
+    """
+    PUC AUUQC（归一化 PUC 曲线面积，perfect=1 / random=0）。
+
+    与 PTONet 官方 principled_uplift_auc_score 完全等价：
+        (AUC_actual - AUC_random) / (AUC_perfect - AUC_random)，
+    其中 AUC_random 为 (0,0) 到 perfect 终点的直线下面积。
+    """
+    x_a, y_a = puc_curve(y_true, uplift, treatment)
+    x_p, y_p = perfect_puc_curve(y_true, treatment)
+    return _normalized_auc(x_a, y_a, x_p, y_p)
+
+
+# 与 PTONet 官方函数同名的别名，便于交叉核对
+principled_uplift_auc_score = puc_auc_score
+
+
 def uplift_at_k(
         y_true: Sequence, uplift: Sequence, treatment: Sequence,
         *, k: float = 0.3, strategy: str = "overall"
@@ -372,6 +431,7 @@ def evaluate_one(
         uplift_at_k=uplift_at_k(y_true, uplift, treatment, k=k, strategy="overall"),
         uplift_at_k_by_group=uplift_at_k(y_true, uplift, treatment, k=k, strategy="by_group"),
         inc_conv_at_k=incremental_conversions_at_k(y_true, uplift, treatment, k=k),
+        PUC=puc_auc_score(y_true, uplift, treatment),
     )
 
 
