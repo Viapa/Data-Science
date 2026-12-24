@@ -110,7 +110,7 @@ def parse_args():
     # 优化（官方默认）
     p.add_argument("--lr", type=float, default=1e-3)
     p.add_argument("--batch-size", type=int, default=5000)
-    p.add_argument("--epochs", type=int, default=100, help="官方 Criteo epochs=4")
+    p.add_argument("--epochs", type=int, default=20, help="官方 Criteo epochs=4")
     # 评估
     p.add_argument("--k", type=float, default=0.3)
     p.add_argument("--n-boot", type=int, default=100, help="bootstrap 次数，0 跳过")

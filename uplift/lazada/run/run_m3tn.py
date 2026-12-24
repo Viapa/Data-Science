@@ -112,7 +112,7 @@ def parse_args():
                    help="treated 分支对 mu_0 做 stop_gradient（Lazada 默认开启以防 mu_0 吸收 T 效应；"
                         "--no-stop-grad-mu0 回退论文原始口径）")
     # 优化
-    p.add_argument("--lr", type=float, default=1e-3)
+    p.add_argument("--lr", type=float, default=5e-3)
     p.add_argument("--batch-size", type=int, default=5000)
     p.add_argument("--epochs", type=int, default=10)
     # 评估

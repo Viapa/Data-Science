@@ -79,14 +79,14 @@ def parse_args():
     p = argparse.ArgumentParser(description="Lazada DragonNet uplift (TMLE targeting)")
     p.add_argument("--nrows", type=int, default=None, help="每 split 只读前 nrows 行(冒烟)")
     p.add_argument("--max-train-rows", type=int, default=None, help="train 随机抽样到该行数")
-    p.add_argument("--epochs", type=int, default=500)
+    p.add_argument("--epochs", type=int, default=100)
     p.add_argument("--batch-size", type=int, default=4096)
-    p.add_argument("--patience", type=int, default=50)
-    p.add_argument("--representation-dim", type=int, default=200)
-    p.add_argument("--head-dim", type=int, default=200)
+    p.add_argument("--patience", type=int, default=10)
+    p.add_argument("--representation-dim", type=int, default=64)
+    p.add_argument("--head-dim", type=int, default=64)
     p.add_argument("--n-layers", type=int, default=2)
     p.add_argument("--dropout", type=float, default=0.1)
-    p.add_argument("--lr", type=float, default=3e-4)
+    p.add_argument("--lr", type=float, default=1e-3)
     p.add_argument("--beta", type=float, default=None, help="propensity loss 权重(默认注册表0.5)")
     p.add_argument("--gamma", type=float, default=None, help="target loss 权重(默认注册表1.0)")
     p.add_argument("--eps-clip", type=float, default=0.01, help="propensity 裁剪区间")
@@ -95,7 +95,7 @@ def parse_args():
                    help="two_stage=阶段1关target+阶段2验证集闭式解eps(默认,推荐); detach=断梯度只训eps; joint=原联合训练")
     p.add_argument("--target-epochs", type=int, default=100,
                    help="【已废弃】two_stage 改闭式解后不再生效，仅为兼容旧命令保留")
-    p.add_argument("--target-lr", type=float, default=1e-2,
+    p.add_argument("--target-lr", type=float, default=1e-3,
                    help="【已废弃】two_stage 改闭式解后不再生效，仅为兼容旧命令保留")
     p.add_argument("--target-clip-mult", type=float, default=None,
                    help="靶向修正项幅度裁剪倍数 ×|ATE_ref|(默认注册表5.0)")

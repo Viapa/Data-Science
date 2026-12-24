@@ -127,9 +127,9 @@ def parse_args():
     p.add_argument("--allow-smoke", action="store_true",
                    help="允许在小规模(冒烟)数据上跑；默认会因数据非全量而报错终止")
     p.add_argument("--max-train-rows", type=int, default=None, help="train 随机抽样到该行数")
-    p.add_argument("--epochs", type=int, default=500)
+    p.add_argument("--epochs", type=int, default=100)
     p.add_argument("--batch-size", type=int, default=4096)
-    p.add_argument("--patience", type=int, default=50)
+    p.add_argument("--patience", type=int, default=10)
     p.add_argument("--representation-dim", type=int, default=200)
     p.add_argument("--head-dim", type=int, default=200)
     p.add_argument("--n-layers", type=int, default=2)

@@ -134,9 +134,9 @@ def parse_args():
                    help="推理时喂给 treatment-aware attention 的 treatment embedding；"
                         "1=treated（Eq.10-11 推断口径，默认），0=control（消融对照）")
     # 优化
-    p.add_argument("--lr", type=float, default=1e-3,
+    p.add_argument("--lr", type=float, default=5e-4,
                    help="官方网格 {1e-4,1e-3,1e-2,1e-1}")
-    p.add_argument("--weight-decay", type=float, default=0.0,
+    p.add_argument("--weight-decay", type=float, default=3,
                    help="AdamW weight_decay（目标函数已有显式 L2，默认 0）")
     p.add_argument("--batch-size", type=int, default=5000,
                    help="官方网格 {256,512,1024,2048}")

@@ -167,7 +167,7 @@ def parse_args():
     p.add_argument("--out-dir", type=str, default=None)
     for tag in ("xnet", "meta", "dml", "dml2", "cf", "ct", "cfr", "dragon",
                 "deepdr", "descn", "flexte", "euen", "eeuen", "m3tn",
-                "chaun", "chaun_raips"):
+                "chaun"):
         p.add_argument(f"--compare-{tag}", action="store_true",
                        help=f"纳入 {tag} 已存的 test 预测")
     return p.parse_args()
@@ -176,7 +176,7 @@ def parse_args():
 def main():
     args = parse_args()
     out_dir = args.out_dir or os.path.join(
-        SCRIPT_DIR, "output", "chaun" if args.ips_mode == "ips" else "chaun_raips")
+        SCRIPT_DIR, "output", "chaun")
     os.makedirs(out_dir, exist_ok=True)
 
     print("=" * 78)
@@ -331,7 +331,6 @@ def main():
         "eeuen": os.path.join(SCRIPT_DIR, "output", "eeuen", "test_uplift_preds.npz"),
         "m3tn": os.path.join(SCRIPT_DIR, "output", "m3tn", "test_uplift_preds.npz"),
         "chaun": os.path.join(SCRIPT_DIR, "output", "chaun", "test_uplift_preds.npz"),
-        "chaun_raips": os.path.join(SCRIPT_DIR, "output", "chaun_raips", "test_uplift_preds.npz"),
     }
     for tag, path in dir_map.items():
         if not getattr(args, f"compare_{tag}"):

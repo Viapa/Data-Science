@@ -148,11 +148,11 @@ def parse_args():
     p.add_argument("--seed", type=int, default=42, help="官方 DEFAULT_SEED=42")
     # 网络结构（官方默认）
     p.add_argument("--n-layers-r", type=int, default=3)
-    p.add_argument("--n-units-s-r", type=int, default=100)
-    p.add_argument("--n-units-p-r", type=int, default=100)
+    p.add_argument("--n-units-s-r", type=int, default=128)
+    p.add_argument("--n-units-p-r", type=int, default=128)
     p.add_argument("--n-layers-out", type=int, default=2)
-    p.add_argument("--n-units-s-out", type=int, default=50)
-    p.add_argument("--n-units-p-out", type=int, default=50)
+    p.add_argument("--n-units-s-out", type=int, default=64)
+    p.add_argument("--n-units-p-out", type=int, default=64)
     p.add_argument("--private-out", action="store_true",
                    help="输出层去掉 shared baseline（官方默认关闭）")
     p.add_argument("--shared-repr", action="store_true",
@@ -176,7 +176,7 @@ def parse_args():
     p.add_argument("--ipw-folds", type=int, default=5,
                    help="IPW propensity 的 OOF 折数，默认 5")
     # 优化与早停（官方默认）
-    p.add_argument("--lr", type=float, default=1e-4)
+    p.add_argument("--lr", type=float, default=5e-4)
     p.add_argument("--weight-decay", type=float, default=1e-4)
     p.add_argument("--epochs", type=int, default=100, help="官方 n_iter（最大 epoch 数）")
     p.add_argument("--batch-size", type=int, default=5000)

@@ -95,9 +95,9 @@ def parse_args():
                    help="每个 split 只读前 nrows 行(冒烟测试)")
     p.add_argument("--max-train-rows", type=int, default=None,
                    help="对 train 随机抽样到该行数(加速用)")
-    p.add_argument("--n-trees", type=int, default=400,
+    p.add_argument("--n-trees", type=int, default=200,
                    help="因果森林树数量，默认 200")
-    p.add_argument("--max-depth", type=int, default=8,
+    p.add_argument("--max-depth", type=int, default=6,
                    help="单棵树最大深度，默认 10")
     p.add_argument("--min-samples-leaf", type=int, default=20,
                    help="叶子最小样本数，默认 20")

@@ -109,13 +109,13 @@ def parse_args():
     # 曝光分支
     p.add_argument("--exp-mode", choices=["treat", "none"], default="treat",
                    help="'treat'=e=is_treat 代理(默认); 'none'=关闭门控与曝光损失(退化 EUEN)")
-    p.add_argument("--exp-loss-weight", type=float, default=1.0,
+    p.add_argument("--exp-loss-weight", type=float, default=0.01,
                    help="曝光损失权重（官方 1.0）")
     p.add_argument("--exp-pretrain-epochs", type=int, default=1,
                    help="官方 Step1 ExpPreFit 仅训练 TreatExpNet 的 epoch 数（官方 1）")
     # 优化
     p.add_argument("--lr", type=float, default=1e-3)
-    p.add_argument("--batch-size", type=int, default=5000)
+    p.add_argument("--batch-size", type=int, default=4096)
     p.add_argument("--epochs", type=int, default=50, help="官方 Step2 EEUENFit=4")
     # 评估
     p.add_argument("--k", type=float, default=0.3)
